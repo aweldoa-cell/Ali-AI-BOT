@@ -28,7 +28,8 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
 
         answer = response.choices[0].message.content
-        await update.message.reply_text(answer)
+        for i in range(0, len(answer), 4000):
+    await update.message.reply_text(answer[i:i + 4000])
 
     except Exception as e:
         print(f"Groq Error: {e}", flush=True)
