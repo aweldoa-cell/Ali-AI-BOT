@@ -13,6 +13,9 @@ from telegram.ext import (
 
 client = Groq(api_key=os.environ["GROQ_API_KEY"])
 
+# ذاكرة المحادثات
+user_memory = {}
+
 
 def main_menu():
     keyboard = [
@@ -47,26 +50,56 @@ async def buttons(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     messages = {
         "chat": "🤖 أرسل سؤالك وسأساعدك بالذكاء الاصطناعي.",
-        "bot": "🛠️ إنشاء بوت Telegram قريباً. اكتب وصف البوت الذي تريده.",
-        "website": "🌐 إنشاء المواقع قريباً. اكتب فكرة موقعك.",
-        "projects": "📂 إدارة المشاريع ستكون متاحة قريباً.",
+        "bot": "🛠️ إنشاء بوت Telegram قريباً.",
+        "website": "🌐 إنشاء المواقع قريباً.",
+        "projects": "📂 إدارة المشاريع قريباً.",
         "fix": "🔧 أرسل رسالة الخطأ التي تريد إصلاحها.",
-        "account": "👤 حسابك في Ali AI\n\nمرحباً بك!"
+        "account": "👤 حسابك في Ali AI\nمرحباً بك!"
     }
 
-    await query.message.reply_text(messages.get(query.data, "اختر خدمة من القائمة."))
+    await query.message.reply_text(messages.get(query.data, "اختر خدمة."))
+
+
+async def clear(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    user_memory[user_id] = []
+    await update.message.reply_text("🧹 تم مسح ذاكرة المحادثة!")
 
 
 async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    user_text = update.message.text
+
+    if user_id not in user_memory:
+        user_memory[user_id] = []
+
+    user_memory[user_id].append({
+        "role": "user",
+        "content": user_text
+    })
+
+    user_memory[user_id] = user_memory[user_id][-10:]
+
     try:
         response = client.chat.completions.create(
             model="openai/gpt-oss-120b",
             messages=[
-                {"role": "user", "content": update.message.text}
+                {
+                    "role": "system",
+                    "content": "أنت Ali AI، مساعد ذكي متخصص في البرمجة وإنشاء المشاريع. أجب باللغة العربية بوضوح."
+                },
+                *user_memory[user_id]
             ]
         )
 
         answer = response.choices[0].message.content
+
+        user_memory[user_id].append({
+            "role": "assistant",
+            "content": answer
+        })
+
+        user_memory[user_id] = user_memory[user_id][-10:]
 
         for i in range(0, len(answer), 4000):
             await update.message.reply_text(answer[i:i + 4000])
@@ -81,8 +114,11 @@ app = ApplicationBuilder().token(
 ).build()
 
 app.add_handler(CommandHandler("start", start))
+app.add_handler(CommandHandler("clear", clear))
 app.add_handler(CallbackQueryHandler(buttons))
-app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, chat))
+app.add_handler(
+    MessageHandler(filters.TEXT & ~filters.COMMAND, chat)
+)
 
 print("Ali AI is running...", flush=True)
 app.run_polling()
