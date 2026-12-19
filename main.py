@@ -31,10 +31,9 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
         answer = response.choices[0].message.content
         await update.message.reply_text(answer)
 
-    except Exception as e:
-    print(f"Groq Error: {e}", flush=True)
-    await update.message.reply_text(f"سبب الخطأ: {e}")
-
+        except Exception as e:
+        print(f"Groq Error: {e}", flush=True)
+        await update.message.reply_text(f"سبب الخطأ: {e}")
 app = ApplicationBuilder().token(
     os.environ["TELEGRAM_BOT_TOKEN"]
 ).build()
