@@ -14,7 +14,7 @@ client = Groq(api_key=os.environ["GROQ_API_KEY"])
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "أهلاً بك في Ali AI 🤖\nأنا مساعدك الذكي، اسألني أي سؤال!"
+        "أهلاً بك في Ali AI 🤖\nأنا مساعدك الذكي!"
     )
 
 
@@ -32,9 +32,12 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
         for i in range(0, len(answer), 4000):
             await update.message.reply_text(answer[i:i + 4000])
 
-        except Exception as e:
+    except Exception as e:
         print(f"Groq Error: {e}", flush=True)
-        await update.message.reply_text(f"سبب الخطأ: {str(e)[:1000]}")
+        await update.message.reply_text(
+            f"سبب الخطأ: {str(e)[:1000]}"
+        )
+
 
 app = ApplicationBuilder().token(
     os.environ["TELEGRAM_BOT_TOKEN"]
@@ -45,5 +48,5 @@ app.add_handler(
     MessageHandler(filters.TEXT & ~filters.COMMAND, chat)
 )
 
-print("Ali AI is running...")
+print("Ali AI is running...", flush=True)
 app.run_polling()
