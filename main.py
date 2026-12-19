@@ -16,6 +16,10 @@ client = Groq(api_key=os.environ["GROQ_API_KEY"])
 # ذاكرة المحادثات
 user_memory = {}
 
+# طلبات إنشاء البوتات
+bot_requests = {}
+user_modes = {}
+
 
 def main_menu():
     keyboard = [
@@ -36,6 +40,9 @@ def main_menu():
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    user_modes.pop(user_id, None)
+
     await update.message.reply_text(
         "أهلاً بك في Ali AI 🚀\n\n"
         "مساعدك الذكي لإنشاء المشاريع والبرمجة.\n"
@@ -48,22 +55,65 @@ async def buttons(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
 
+    user_id = query.from_user.id
+
+    if query.data == "bot":
+        user_modes[user_id] = "create_bot"
+        await query.message.reply_text(
+            "🛠️ اكتب وصف البوت الذي تريد إنشاءه.\n\n"
+            "مثال: بوت ترحيب بالأعضاء وإدارة المجموعة."
+        )
+        return
+
+    if query.data == "chat":
+        user_modes[user_id] = "chat"
+        await query.message.reply_text(
+            "🤖 أرسل سؤالك وسأساعدك بالذكاء الاصطناعي."
+        )
+        return
+
+    if query.data == "fix":
+        user_modes[user_id] = "fix"
+        await query.message.reply_text(
+            "🔧 أرسل رسالة الخطأ التي تريد إصلاحها."
+        )
+        return
+
     messages = {
-        "chat": "🤖 أرسل سؤالك وسأساعدك بالذكاء الاصطناعي.",
-"bot": "🛠️ اكتب وصف البوت الذي تريد إنشاءه، مثلاً: بوت ترحيب بالأعضاء وإدارة المجموعة.",
-        "website": "🌐 إنشاء المواقع قريباً.",
-        "projects": "📂 إدارة المشاريع قريباً.",
-        "fix": "🔧 أرسل رسالة الخطأ التي تريد إصلاحها.",
+        "website": "🌐 إنشاء المواقع: هذه الميزة قيد التطوير.",
+        "projects": "📂 إدارة المشاريع: هذه الميزة قيد التطوير.",
         "account": "👤 حسابك في Ali AI\nمرحباً بك!"
     }
 
-    await query.message.reply_text(messages.get(query.data, "اختر خدمة."))
+    user_modes.pop(user_id, None)
+    await query.message.reply_text(
+        messages.get(query.data, "اختر خدمة.")
+    )
 
 
 async def clear(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     user_memory[user_id] = []
-    await update.message.reply_text("🧹 تم مسح ذاكرة المحادثة!")
+    user_modes.pop(user_id, None)
+
+    await update.message.reply_text(
+        "🧹 تم مسح ذاكرة المحادثة!"
+    )
+
+
+async def create_bot_request(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    description = update.message.text
+
+    bot_requests[user_id] = description
+    user_modes.pop(user_id, None)
+
+    await update.message.reply_text(
+        "✅ استلمت وصف البوت!\n\n"
+        f"📝 الوصف: {description}\n\n"
+        "📦 تم حفظ الطلب مؤقتاً.\n"
+        "الخطوة التالية ستكون تجهيز ملفات البوت."
+    )
 
 
 async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -86,13 +136,16 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
             messages=[
                 {
                     "role": "system",
-                    "content": "أنت Ali AI، مساعد ذكي متخصص في البرمجة وإنشاء المشاريع. أجب باللغة العربية بوضوح."
+                    "content": (
+                        "أنت Ali AI، مساعد ذكي متخصص في البرمجة "
+                        "وإنشاء المشاريع. أجب باللغة العربية بوضوح."
+                    )
                 },
                 *user_memory[user_id]
             ]
         )
 
-        answer = response.choices[0].message.content
+        answer = response.choices[0].message.content or "لم أتمكن من إنشاء إجابة."
 
         user_memory[user_id].append({
             "role": "assistant",
@@ -106,7 +159,20 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     except Exception as e:
         print(f"Groq Error: {repr(e)}", flush=True)
-        await update.message.reply_text("حدث خطأ، حاول مرة أخرى.")
+        await update.message.reply_text(
+            "حدث خطأ، حاول مرة أخرى."
+        )
+
+
+async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    mode = user_modes.get(user_id)
+
+    if mode == "create_bot":
+        await create_bot_request(update, context)
+        return
+
+    await chat(update, context)
 
 
 app = ApplicationBuilder().token(
@@ -116,8 +182,12 @@ app = ApplicationBuilder().token(
 app.add_handler(CommandHandler("start", start))
 app.add_handler(CommandHandler("clear", clear))
 app.add_handler(CallbackQueryHandler(buttons))
+
 app.add_handler(
-    MessageHandler(filters.TEXT & ~filters.COMMAND, chat)
+    MessageHandler(
+        filters.TEXT & ~filters.COMMAND,
+        handle_text
+    )
 )
 
 print("Ali AI is running...", flush=True)
