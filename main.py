@@ -21,9 +21,8 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         answer = response.choices[0].message.content
         await update.message.reply_text(answer)
-    except Exception:
-        await update.message.reply_text("حدث خطأ، حاول مرة ثانية.")
-
+    except Exception as e:
+    await update.message.reply_text(f"خطأ: {e}")
 app = ApplicationBuilder().token(
     os.environ["TELEGRAM_BOT_TOKEN"]
 ).build()
