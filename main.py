@@ -1,3 +1,4 @@
+
 import os
 from groq import Groq
 from telegram import Update
@@ -33,10 +34,17 @@ async def chat(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(answer[i:i + 4000])
 
     except Exception as e:
-        print(f"Groq Error: {e}", flush=True)
-        await update.message.reply_text(
-            f"سبب الخطأ: {str(e)[:1000]}"
-        )
+        print(f"Groq Error: {repr(e)}", flush=True)
+
+        try:
+            await update.message.reply_text(
+                f"خطأ Groq: {str(e)[:500]}"
+            )
+        except Exception as telegram_error:
+            print(
+                f"Telegram Error: {repr(telegram_error)}",
+                flush=True
+            )
 
 
 app = ApplicationBuilder().token(
